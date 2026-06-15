@@ -69,6 +69,14 @@ namespace SqlSugar
                 {
                     return value.ObjToBool() ? "1" : "0";
                 }
+                else if (value is DateTimeOffset)
+                {
+                    return FormatDateTimeOffset(value);
+                }
+                else if (IsSqlOracleModel() && value is TimeSpan timeSpan)
+                {
+                    return $"'{timeSpan.Days} {timeSpan.Hours:00}:{timeSpan.Minutes:00}:{timeSpan.Seconds:00}.{timeSpan.Milliseconds:000}{timeSpan.Ticks % 10000:0000}'";
+                }
                 else if (type == UtilConstants.StringType || type == UtilConstants.ObjType)
                 {
                     return "'" + value.ToString().ToSqlFilter() + "'";
@@ -160,10 +168,18 @@ namespace SqlSugar
                             {
                                 dbType = "numeric(18,6)";
                             }
+                            if (dbType.EqualCase("USER-DEFINED")&&it.Value is DateTime) 
+                            {
+                                dbType = "datetime";
+                            }
                         }
                         if (IsSqlServerModel())
                         {
-                            if (dbType == "varchar")
+                            if (dbType == "numeric")
+                            {
+                                dbType = "numeric(18,6)";
+                            }
+                            else if (dbType == "varchar")
                             {
                                 dbType = "varchar(max)";
                             }
@@ -179,6 +195,11 @@ namespace SqlSugar
                             {
                                 dbType = "nchar(4000)";
                             }
+                        }
+                       if (IsSqlServerModel()&&it.Value is byte[] bytes)
+                        {
+                            string bytesString = "0x" + BitConverter.ToString(bytes).Replace("-", "");
+                            return bytesString;
                         }
                         return string.Format("CAST({0} AS {1})", base.GetDbColumn(it, FormatValue(it.Value)), dbType);
 
@@ -263,6 +284,10 @@ namespace SqlSugar
         {
             var date = UtilMethods.ConvertFromDateTimeOffset((DateTimeOffset)value);
             return "'" + date.ToString("yyyy-MM-dd HH:mm:ss.fff zzz") + "'";
+        }
+        private bool IsSqlOracleModel()
+        {
+            return this.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.Oracle;
         }
     }
 }

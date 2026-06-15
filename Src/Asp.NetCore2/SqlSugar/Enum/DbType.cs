@@ -7,7 +7,7 @@ namespace SqlSugar
 {
     public enum DbType
     {
-        MySql ,
+        MySql,
         SqlServer,
         Sqlite,
         Oracle,
@@ -33,8 +33,14 @@ namespace SqlSugar
         Doris,
         Xugu,
         GoldenDB,
-        TDSQLForPGODBC, 
+        TDSQLForPGODBC,
+        TDSQLForOracleODBC,
         TDSQL,
-        Custom =900
+        HANA,
+        DB2,
+        GaussDBNative,
+        DuckDB,
+        MongoDb,
+        Custom = 900
     }
 }

@@ -20,7 +20,7 @@ namespace SqlSugar
             if (csharpTypeName.ToLower().IsIn("boolean", "bool"))
                 csharpTypeName = "bool";
             if (csharpTypeName == "DateTimeOffset")
-                csharpTypeName = "DateTime";
+                return "timestamptz";
             var mappings = this.MappingTypes.Where(it => it.Value.ToString().Equals(csharpTypeName, StringComparison.CurrentCultureIgnoreCase)).ToList();
             if (mappings != null && mappings.Count > 0)
                 return mappings.First().Key;
@@ -38,7 +38,10 @@ namespace SqlSugar
             {
                 csharpTypeName = csharpTypeName.Replace("mssql_", "");
             }
-
+            else if (csharpTypeName?.StartsWith("sys.") == true)
+            {
+                csharpTypeName = csharpTypeName.Replace("sys.", "");
+            }
             return csharpTypeName;
         }
 
@@ -66,8 +69,20 @@ namespace SqlSugar
             {
                 if (dbTypeName.StartsWith("_"))
                 {
+                    if (dbTypeName.EndsWith("geometry") || dbTypeName.EndsWith("geography"))
+                    {
+                        return CSharpDataType.@string.ToString();
+                    }
                     var dbTypeName2 = dbTypeName.TrimStart('_');
                     return MappingTypes.Where(it => it.Value.ToString().ToLower() == dbTypeName2  || it.Key.ToLower() == dbTypeName2).Select(it => it.Value + "[]").First();
+                }
+                else if (dbTypeName.EndsWith("geometry")|| dbTypeName.EndsWith("geography"))
+                {
+                    return CSharpDataType.@string.ToString();
+                }
+                else if (dbTypeName.Contains(".")&& dbTypeName.Split('.').Count()==2)
+                {
+                    return GetPropertyTypeName(dbTypeName.Split('.').Last());
                 }
                 Check.ThrowNotSupportedException(string.Format(" \"{0}\" Type NotSupported, DbBindProvider.GetPropertyTypeName error.", dbTypeName));
                 return null;
@@ -115,13 +130,9 @@ namespace SqlSugar
                     new KeyValuePair<string, CSharpDataType>("double precision",CSharpDataType.@int),
                     new KeyValuePair<string, CSharpDataType>("numeric",CSharpDataType.@decimal),
                     new KeyValuePair<string, CSharpDataType>("decimal",CSharpDataType.@decimal),
-                    new KeyValuePair<string, CSharpDataType>("path",CSharpDataType.@decimal),
-                    new KeyValuePair<string, CSharpDataType>("point",CSharpDataType.@decimal),
-                    new KeyValuePair<string, CSharpDataType>("polygon",CSharpDataType.@decimal),
 
                     new KeyValuePair<string, CSharpDataType>("boolean",CSharpDataType.@bool),
                     new KeyValuePair<string, CSharpDataType>("bool",CSharpDataType.@bool),
-                    new KeyValuePair<string, CSharpDataType>("box",CSharpDataType.@bool),
                     new KeyValuePair<string, CSharpDataType>("bytea",CSharpDataType.byteArray),
 
                     new KeyValuePair<string, CSharpDataType>("varchar",CSharpDataType.@string),
@@ -135,7 +146,6 @@ namespace SqlSugar
                     new KeyValuePair<string, CSharpDataType>("char",CSharpDataType.@string),
                     new KeyValuePair<string, CSharpDataType>("character",CSharpDataType.@string),
                     new KeyValuePair<string, CSharpDataType>("cidr",CSharpDataType.@string),
-                    new KeyValuePair<string, CSharpDataType>("circle",CSharpDataType.@string),
                     new KeyValuePair<string, CSharpDataType>("tsquery",CSharpDataType.@string),
                     new KeyValuePair<string, CSharpDataType>("tsvector",CSharpDataType.@string),
                     new KeyValuePair<string, CSharpDataType>("txid_snapshot",CSharpDataType.@string),
@@ -144,7 +154,6 @@ namespace SqlSugar
                     new KeyValuePair<string, CSharpDataType>("json",CSharpDataType.@string),
 
                     new KeyValuePair<string, CSharpDataType>("interval",CSharpDataType.@decimal),
-                    new KeyValuePair<string, CSharpDataType>("lseg",CSharpDataType.@decimal),
                     new KeyValuePair<string, CSharpDataType>("macaddr",CSharpDataType.@decimal),
                     new KeyValuePair<string, CSharpDataType>("money",CSharpDataType.@decimal),
                     new KeyValuePair<string, CSharpDataType>("timestamp",CSharpDataType.DateTime),
@@ -162,6 +171,7 @@ namespace SqlSugar
                     new KeyValuePair<string, CSharpDataType>("varbit",CSharpDataType.@byte),
                     new KeyValuePair<string, CSharpDataType>("time",CSharpDataType.TimeSpan),
                     new KeyValuePair<string, CSharpDataType>("public.geometry",CSharpDataType.@object),
+                    new KeyValuePair<string, CSharpDataType>("public.geography",CSharpDataType.@object),
                     new KeyValuePair<string, CSharpDataType>("inet",CSharpDataType.@object),
 
                     new KeyValuePair<string, CSharpDataType>("number",CSharpDataType.@int),
@@ -172,6 +182,15 @@ namespace SqlSugar
                     new KeyValuePair<string, CSharpDataType>("number",CSharpDataType.@long),
                     new KeyValuePair<string, CSharpDataType>("number",CSharpDataType.@bool),
                     new KeyValuePair<string, CSharpDataType>("number",CSharpDataType.@decimal),
+
+
+                    new KeyValuePair<string, CSharpDataType>("box",CSharpDataType.@NpgsqlBox),
+                    new KeyValuePair<string, CSharpDataType>("circle",CSharpDataType.@NpgsqlCircle),
+                    new KeyValuePair<string, CSharpDataType>("lseg",CSharpDataType.@NpgsqlLseg),
+                    new KeyValuePair<string, CSharpDataType>("line",CSharpDataType.@NpgsqlLine),
+                    new KeyValuePair<string, CSharpDataType>("path",CSharpDataType.@NpgsqlPath),
+                    new KeyValuePair<string, CSharpDataType>("point",CSharpDataType.@NpgsqlPoint),
+                    new KeyValuePair<string, CSharpDataType>("polygon",CSharpDataType.@NpgsqlPolygon),
                 };
         public override List<string> StringThrow
         {

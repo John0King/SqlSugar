@@ -44,6 +44,16 @@ namespace SqlSugar
             if (isSingle)
             {
                 string columnParametersString = string.Join(",", this.DbColumnInfoList.Select(it =>base.GetDbColumn(it, Builder.SqlParameterKeyWord + it.DbColumnName)));
+                if (IsSqlServerModel()&&this.EntityInfo?.Type?.Name== "Dictionary`2") 
+                {
+                    foreach (var item in this.Parameters)
+                    {
+                        if (item.Value == null || item.Value == DBNull.Value)
+                        {
+                            item.CustomDbType = "DictionaryNull";
+                        }
+                    }
+                }
                 return string.Format(SqlTemplate, GetTableNameString, columnsString, columnParametersString);
             }
             else
@@ -86,6 +96,19 @@ namespace SqlSugar
                             {
                                 return FormatDateTimeOffset(it.Value);
                             }
+                            else if (IsSqlOracleModel()&& it.Value is TimeSpan timeSpan)
+                            {
+                                return $"'{timeSpan.Days} {timeSpan.Hours:00}:{timeSpan.Minutes:00}:{timeSpan.Seconds:00}.{timeSpan.Milliseconds:000}{timeSpan.Ticks % 10000:0000}'";
+                            }
+                            else if (it.Value is bool&& (IsMySqlModel()|| IsSqlServerModel()))
+                            {
+                                return Convert.ToBoolean(it.Value)?"1":"0";
+                            }
+                            else if (it.Value is byte[] bytes)
+                            {
+                                string bytesString = "0x" + BitConverter.ToString(bytes).Replace("-", "");
+                                return bytesString;
+                            }
                             else
                             {
                                 value = it.Value;
@@ -104,12 +127,18 @@ namespace SqlSugar
                 return batchInsetrSql.ToString();
             }
         }
-
+        private bool IsSqlOracleModel()
+        {
+            return this.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.Oracle;
+        }
         private bool IsSqlServerModel()
         {
             return this.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.SqlServer;
         }
-
+        private bool IsMySqlModel()
+        {
+            return this.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.MySql;
+        }
         public override string FormatDateTimeOffset(object value)
         {
             var date = UtilMethods.ConvertFromDateTimeOffset((DateTimeOffset)value);

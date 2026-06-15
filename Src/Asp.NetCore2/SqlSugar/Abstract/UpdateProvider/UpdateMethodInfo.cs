@@ -74,7 +74,7 @@ namespace SqlSugar
         public UpdateCommonMethodInfo IgnoreNullColumns()
         {
             var inertable = MethodInfo.Invoke(Context, new object[] { objectValue });
-            var newMethod = inertable.GetType().GetMyMethod("IgnoreNullColumns", 0);
+            var newMethod = inertable.GetType().GetMyMethod("IgnoreColumnsNull", 0);
             var result = newMethod.Invoke(inertable, new object[] {   });
             return new UpdateCommonMethodInfo()
             {
@@ -118,6 +118,16 @@ namespace SqlSugar
             var inertable = MethodInfo.Invoke(Context, new object[] { objectValue });
             var newMethod = inertable.GetType().GetMyMethod("SplitTable", 0);
             var result = newMethod.Invoke(inertable, new object[] { });
+            return new UpdateCommonMethodInfo()
+            {
+                Context = result
+            };
+        }
+        public UpdateCommonMethodInfo PageSize(int pageSize)
+        {
+            var inertable = MethodInfo.Invoke(Context, new object[] { objectValue });
+            var newMethod = inertable.GetType().GetMyMethod("PageSize", 1,typeof(int));
+            var result = newMethod.Invoke(inertable, new object[] { pageSize });
             return new UpdateCommonMethodInfo()
             {
                 Context = result

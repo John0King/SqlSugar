@@ -237,7 +237,10 @@ namespace SqlSugar
         {
             return  this.Context.DeleteNav(whereExpression);
         }
-
+        public DeleteNavTaskInit<T, T> DeleteNav<T>(params object[] primaryKeys) where T : class, new()
+        {
+            return this.Context.DeleteNav<T>(primaryKeys);
+        }
         public DeleteNavTaskInit<T, T> DeleteNav<T>(T data, DeleteNavRootOptions options) where T : class, new()
         {
             return this.Context.DeleteNav(data, options);
@@ -1257,6 +1260,7 @@ namespace SqlSugar
                 }
                 var newDb= new SqlSugarClient(connections, _configAction);
                 newDb.QueryFilter = this.QueryFilter;
+                newDb.Ado.CommandTimeOut = this.Ado.CommandTimeOut;
                 return newDb;
             }
 

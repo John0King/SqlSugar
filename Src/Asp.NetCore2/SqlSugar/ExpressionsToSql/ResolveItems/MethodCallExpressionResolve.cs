@@ -278,9 +278,17 @@ namespace SqlSugar
             foreach (var item in args)
             {
                 var expItem = item;
-                if (item is UnaryExpression)
+                if (name=="IIF" && item is UnaryExpression)
+                {
+                    expItem = ExpressionTool.RemoveConvert(expItem);
+                }
+                else if (item is UnaryExpression)
                 {
                     expItem = (item as UnaryExpression).Operand;
+                }
+                else if (item is MethodCallExpression callExpression&& callExpression.Method.Name== "op_Implicit") 
+                {
+                    expItem = callExpression.Arguments[0];
                 }
                 AppendItem(parameter, name, args, model, expItem);
             }

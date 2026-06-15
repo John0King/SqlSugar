@@ -21,6 +21,7 @@ namespace SqlSugar
         public static Func<long> CustomSnowFlakeFunc;
         public static Func<long> CustomSnowFlakeTimeErrorFunc;
         public static Func<Guid> CustomGuidFunc;
+        public static Func<Guid,Guid> CustomGuidByValueFunc;
 
         public static Action<object> CompleteQueryableFunc;
         public static Action<object> CompleteInsertableFunc;
@@ -29,6 +30,7 @@ namespace SqlSugar
         public static Action<ISqlSugarClient> CompleteDbFunc;
 
         public static Func<List<SplitTableInfo>> SplitTableGetTablesFunc;
+        public static Action<Type,object[]> SplitTableCreateTableFunc;
 
         public static bool Check_StringIdentity = true;
         public static bool EnableAllWhereIF = false;
@@ -38,5 +40,7 @@ namespace SqlSugar
         public static Action<ICacheService, string> CacheRemoveByLikeStringFunc { get; set; }
         public static Guid TableQuerySqlKey { get; set; }
         public static string BulkCopy_MySqlCsvPath { get; set; }
+
+        public static bool QueryOneToOneEnableDefaultValue { get; set; }
     }
 }

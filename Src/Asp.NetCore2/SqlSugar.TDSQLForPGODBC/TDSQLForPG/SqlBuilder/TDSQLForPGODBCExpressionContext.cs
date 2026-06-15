@@ -8,6 +8,7 @@ namespace SqlSugar.TDSQLForPGODBC
         public TDSQLForPGODBCExpressionContext()
         {
             base.DbMehtods = new TDSQLForPGODBCMethod();
+            base.Case = new ExpressionContextCase();
         }
         public override string SqlTranslationLeft
         {
@@ -54,7 +55,7 @@ namespace SqlSugar.TDSQLForPGODBC
             {
                 var mappingInfo = this.MappingTables.FirstOrDefault(it => it.EntityName.Equals(entityName, StringComparison.CurrentCultureIgnoreCase));
 
-                var tableName = mappingInfo?.DbTableName+"";
+                var tableName = mappingInfo?.DbTableName + "";
                 if (tableName.Contains("."))
                 {
                     tableName = string.Join(UtilConstants.Dot, tableName.Split(UtilConstants.DotChar).Select(it => GetTranslationText(it)));
@@ -102,7 +103,7 @@ namespace SqlSugar.TDSQLForPGODBC
             }
         }
 
-        public  string GetValue(object entityValue)
+        public string GetValue(object entityValue)
         {
             if (entityValue == null)
                 return null;
@@ -120,7 +121,7 @@ namespace SqlSugar.TDSQLForPGODBC
                 }
                 });
             }
-            else 
+            else
             {
                 return this.DbMehtods.ToString(new MethodCallExpressionModel()
                 {
@@ -130,9 +131,24 @@ namespace SqlSugar.TDSQLForPGODBC
                 });
             }
         }
+
+        public override string GetLimit()
+        {
+            int num = 1;
+            if (this.Case.Num > 1)
+            {
+                num = this.Case.Num;
+            }
+            return "limit " + num;
+        }
     }
     public class TDSQLForPGODBCMethod : DefaultDbMethod, IDbMethods
     {
+        public override string UNIX_TIMESTAMP(MethodCallExpressionModel model)
+        {
+            var parameterNameA = model.Args[0].MemberName;
+            return $" EXTRACT(EPOCH FROM {parameterNameA})::BIGINT ";
+        }
         public override string CharIndex(MethodCallExpressionModel model)
         {
             return string.Format(" (strpos ({1},{0})-1)", model.Args[0].MemberName, model.Args[1].MemberName);
@@ -180,7 +196,7 @@ namespace SqlSugar.TDSQLForPGODBC
             var parameter = model.Args[0];
             var parameter2 = model.Args[1];
             var parameter3 = model.Args[2];
-            if (parameter.Type == UtilConstants.BoolType) 
+            if (parameter.Type == UtilConstants.BoolType)
             {
                 parameter.MemberName = parameter.MemberName.ToString().Replace("=1", "=true");
                 parameter2.MemberName = false;
@@ -229,7 +245,7 @@ namespace SqlSugar.TDSQLForPGODBC
             {
                 return $"  extract(DOW FROM cast({parameter.MemberName} as TIMESTAMP)) ";
             }
- 
+
             return string.Format(" cast( to_char({1},'{0}')as integer ) ", format, parameter.MemberName);
         }
 
@@ -237,21 +253,33 @@ namespace SqlSugar.TDSQLForPGODBC
         {
             var parameter = model.Args[0];
             var parameter2 = model.Args[1];
-            return string.Format(" ({0} like concat('%',{1},'%')) ", parameter.MemberName, parameter2.MemberName  );
+            return string.Format(" ({0} like '%'|| {1} ||'%') ", parameter.MemberName, parameter2.MemberName);
         }
 
         public override string StartsWith(MethodCallExpressionModel model)
         {
             var parameter = model.Args[0];
             var parameter2 = model.Args[1];
-            return string.Format(" ({0} like concat({1},'%')) ", parameter.MemberName, parameter2.MemberName);
+            var parameter2Info = model.Parameters?.FirstOrDefault(it => it.ParameterName.EqualCase(parameter2.MemberName + ""));
+            if (parameter2Info != null && parameter2.MemberName?.ToString()?.StartsWith("@MethodConst") == true)
+            {
+                parameter2Info.Value = parameter2.MemberValue + "%";
+                return string.Format(" ({0} like {1} ) ", parameter.MemberName, parameter2.MemberName);
+            }
+            return string.Format(" ({0} like {1} || '%') ", parameter.MemberName, parameter2.MemberName);
         }
 
         public override string EndsWith(MethodCallExpressionModel model)
         {
             var parameter = model.Args[0];
             var parameter2 = model.Args[1];
-            return string.Format(" ({0} like concat('%',{1}))", parameter.MemberName,parameter2.MemberName);
+            var parameter2Info = model.Parameters?.FirstOrDefault(it => it.ParameterName.EqualCase(parameter2.MemberName + ""));
+            if (parameter2Info != null && parameter2.MemberName?.ToString()?.StartsWith("@MethodConst") == true)
+            {
+                parameter2Info.Value = "%" + parameter2.MemberValue;
+                return string.Format(" ({0} like {1} ) ", parameter.MemberName, parameter2.MemberName);
+            }
+            return string.Format(" ({0} like '%' || {1})", parameter.MemberName, parameter2.MemberName);
         }
 
         public override string DateIsSameDay(MethodCallExpressionModel model)
@@ -272,11 +300,11 @@ namespace SqlSugar.TDSQLForPGODBC
             var parameter = model.Args[0];
             var parameter2 = model.Args[1];
             var parameter3 = model.Args[2];
-            DateType dateType =(DateType)parameter3.MemberValue;
+            DateType dateType = (DateType)parameter3.MemberValue;
             var format = "yyyy-MM-dd";
             if (dateType == DateType.Quarter)
             {
-                return string.Format(" (date_trunc('quarter',{0})=date_trunc('quarter',{1}) ) ", parameter.MemberName, parameter2.MemberName,format);
+                return string.Format(" (date_trunc('quarter',{0})=date_trunc('quarter',{1}) ) ", parameter.MemberName, parameter2.MemberName, format);
             }
             switch (dateType)
             {
@@ -375,8 +403,8 @@ namespace SqlSugar.TDSQLForPGODBC
         }
         public override string IsNullOrEmpty(MethodCallExpressionModel model)
         {
-            if ( 
-                model.Conext?.SugarContext?.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.Vastbase||
+            if (
+                model.Conext?.SugarContext?.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.Vastbase ||
                 model.Conext?.SugarContext?.Context?.CurrentConnectionConfig?.MoreSettings?.DatabaseModel == DbType.GaussDB)
             {
                 var parameter = model.Args[0];
@@ -389,8 +417,7 @@ namespace SqlSugar.TDSQLForPGODBC
         }
         public override string MergeString(params string[] strings)
         {
-            var key = Guid.NewGuid() + "";
-            return " concat("+string.Join(",", strings.Select(it=>it?.Replace("+", key))).Replace("+", "").Replace(key, "+") + ") ";
+            return string.Join("||", strings);
         }
         public override string IsNull(MethodCallExpressionModel model)
         {
@@ -418,10 +445,10 @@ namespace SqlSugar.TDSQLForPGODBC
             var parameter1 = model.Args[1];
             //var parameter2 = model.Args[2];
             //var parameter3= model.Args[3];
-            var result= GetJson(parameter.MemberName, parameter1.MemberName, model.Args.Count()==2);
-            if (model.Args.Count > 2) 
+            var result = GetJson(parameter.MemberName, parameter1.MemberName, model.Args.Count() == 2);
+            if (model.Args.Count > 2)
             {
-               result = GetJson(result, model.Args[2].MemberName, model.Args.Count() == 3);
+                result = GetJson(result, model.Args[2].MemberName, model.Args.Count() == 3);
             }
             if (model.Args.Count > 3)
             {
@@ -435,6 +462,7 @@ namespace SqlSugar.TDSQLForPGODBC
             {
                 result = GetJson(result, model.Args[5].MemberName, model.Args.Count() == 6);
             }
+            result = ConvertToJsonbIfEnabled(model, result);
             return result;
         }
 
@@ -445,13 +473,13 @@ namespace SqlSugar.TDSQLForPGODBC
             return $"({parameter.MemberName}::jsonb ?{parameter1.MemberName})";
         }
 
-        private string GetJson(object memberName1, object memberName2,bool isLast)
+        private string GetJson(object memberName1, object memberName2, bool isLast)
         {
             if (isLast)
             {
                 return $"({memberName1}::json->>{memberName2})";
             }
-            else 
+            else
             {
                 return $"({memberName1}->{memberName2})";
             }
@@ -461,14 +489,14 @@ namespace SqlSugar.TDSQLForPGODBC
         {
             var parameter = model.Args[0];
             //var parameter1 = model.Args[1];
-            return $" json_array_length({parameter.MemberName}::json) ";
+            return ConvertToJsonbIfEnabled(model, $" json_array_length({parameter.MemberName}::json) ");
         }
 
         public override string JsonParse(MethodCallExpressionModel model)
         {
             var parameter = model.Args[0];
             //var parameter1 = model.Args[1];
-            return $" ({parameter.MemberName}::json) ";
+            return ConvertToJsonbIfEnabled(model, $" ({parameter.MemberName}::json) ");
         }
 
         public override string JsonArrayAny(MethodCallExpressionModel model)
@@ -477,11 +505,20 @@ namespace SqlSugar.TDSQLForPGODBC
             {
                 return $" {model.Args[0].MemberName}::jsonb @> '[{model.Args[1].MemberValue.ObjToStringNoTrim().ToSqlFilter()}]'::jsonb ";
             }
-            else 
+            else
             {
                 return $" {model.Args[0].MemberName}::jsonb @> '[\"{model.Args[1].MemberValue}\"]'::jsonb ";
             }
         }
+        public override string GetStringJoinSelector(string result, string separator)
+        {
+            if (result?.ToLower()?.Contains("distinct") == true)
+            {
+                return $"string_agg({result},'{separator}') ";
+            }
+            return $"string_agg(({result})::text,'{separator}') ";
+        }
+
         public override string JsonListObjectAny(MethodCallExpressionModel model)
         {
             if (UtilMethods.IsNumber(model.Args[2].MemberValue.GetType().Name))
@@ -493,5 +530,19 @@ namespace SqlSugar.TDSQLForPGODBC
                 return $" {model.Args[0].MemberName}::jsonb @> '[{{\"{model.Args[1].MemberValue}\":\"{model.Args[2].MemberValue.ObjToStringNoTrim().ToSqlFilter()}\"}}]'::jsonb ";
             }
         }
+
+        private static string ConvertToJsonbIfEnabled(MethodCallExpressionModel model, string result)
+        {
+            if (model?.Conext?.SugarContext?.Context is ISqlSugarClient db)
+            {
+                if (db.CurrentConnectionConfig?.MoreSettings?.EnableJsonb == true)
+                {
+                    result = result.Replace("::json", "::jsonb");
+                }
+            }
+
+            return result;
+        }
+
     }
 }
